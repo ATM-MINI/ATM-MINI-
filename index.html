@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATM Mini Digital - Simulasi Multi-Bank</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="atm-environment">
+    <div class="atm-chassis">
+      <!-- Hardware Bezel Top -->
+      <div class="hardware-bar">
+        <div class="hardware-brand">
+          <span class="led-dot online"></span>
+          <span id="hardware-terminal-label">TERMINAL ATM MULTI-BANK • ONLINE 24 JAM</span>
+        </div>
+        <div class="hardware-slots">
+          <span class="slot-pill" id="card-slot-indicator">
+            <span class="slot-light"></span> SLOT KARTU
+          </span>
+          <span class="slot-pill" id="receipt-slot-indicator">
+            <span class="slot-light"></span> PRINTER STRUK
+          </span>
+        </div>
+      </div>
+
+      <!-- ATM Screen -->
+      <main class="atm-screen" id="atm-screen" data-bank="DEFAULT" aria-live="polite">
+        <!-- Screen Header -->
+        <header class="screen-header">
+          <div class="bank-identity">
+            <div class="bank-logo-box" id="header-bank-logo">ATM</div>
+            <div class="bank-title-group">
+              <h1 id="header-bank-title">ATM MINI MULTI-BANK</h1>
+              <p id="header-bank-subtitle">Silakan pilih bank untuk memulai transaksi</p>
+            </div>
+          </div>
+
+          <div class="header-right">
+            <button type="button" id="switch-bank-btn" class="switch-bank-btn" title="Ganti Bank Kapan Saja">
+              🏦 GANTI BANK
+            </button>
+            <button type="button" id="sound-toggle-btn" class="sound-btn" title="Aktifkan/Matikan Efek Suara">
+              <span id="sound-icon">🔊</span>
+              <span id="sound-label">Suara ON</span>
+            </button>
+            <div class="clock-box" id="realtime-clock" aria-label="Jam Real-Time">
+              <div class="clock-date" id="clock-date">-- --- ----</div>
+              <div class="clock-time" id="clock-time">--:--:-- WIB</div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Authenticated Session Bar -->
+        <section class="session-bar hidden" id="session-bar">
+          <div class="session-account">
+            <span class="session-badge">KARTU AKTIF</span>
+            <strong id="hdr-holder-name">NASABAH</strong>
+            <span class="session-card-mask" id="hdr-masked-card">**** **** ****</span>
+            <button type="button" id="copy-card-btn" class="btn-outline-sm" title="Salin Nomor Kartu Lengkap">
+              📋 Salin No. Kartu
+            </button>
+          </div>
+          <div class="session-balance-box">
+            <span class="session-timeout-pill" id="session-timeout-pill" title="Auto logout jika ATM tidak digunakan 5 menit">
+              ⏱️ <span id="session-timeout-text">05:00</span>
+            </span>
+            <span class="balance-label">Saldo Aktif:</span>
+            <strong class="balance-value" id="hdr-balance">Rp 0</strong>
+            <button type="button" id="toggle-balance-btn" class="eye-btn" title="Sembunyikan/Tampilkan Saldo">
+              👁️
+            </button>
+          </div>
+        </section>
+
+        <!-- Global Feedback Toast / Alert -->
+        <div class="atm-alert hidden" id="global-alert" role="alert">
+          <span class="alert-icon" id="global-alert-icon">⚠️</span>
+          <div class="alert-text">
+            <strong id="global-alert-title">Perhatian</strong>
+            <p id="global-alert-msg"></p>
+          </div>
+          <button type="button" class="alert-close" id="global-alert-close" aria-label="Tutup peringatan">✕</button>
+        </div>
+
+        <!-- Screen Content Container -->
+        <div class="screen-body">
+          <!-- 0. PILIH BANK VIEW -->
+          <section class="view active" id="view-bank-select">
+            <div class="view-title-bar">
+              <h2>PILIH BANK</h2>
+              <p>Pilih bank tujuan Anda untuk menyesuaikan tampilan ATM sebelum memasukkan kartu</p>
+            </div>
+
+            <div class="bank-select-grid" id="bank-select-grid">
+              <button type="button" class="bank-choice-btn bank-bri" data-bank-choice="BRI">
+                <span class="bank-choice-badge">BRI</span>
+                <span class="bank-choice-info">
+                  <strong>BRI</strong>
+                  <small>Bank Rakyat Indonesia</small>
+                </span>
+                <span class="bank-choice-arrow">➔</span>
+              </button>
+
+              <button type="button" class="bank-choice-btn bank-bca" data-bank-choice="BCA">
+                <span class="bank-choice-badge">BCA</span>
+                <span class="bank-choice-info">
+                  <strong>BCA</strong>
+                  <small>Bank Central Asia</small>
+                </span>
+                <span class="bank-choice-arrow">➔</span>
+              </button>
+
+              <button type="button" class="bank-choice-btn bank-mandiri" data-bank-choice="MANDIRI">
+                <span class="bank-choice-badge">MDR</span>
+                <span class="bank-choice-info">
+                  <strong>Mandiri</strong>
+                  <small>Bank Mandiri</small>
+                </span>
+                <span class="bank-choice-arrow">➔</span>
+              </button>
+
+              <button type="button" class="bank-choice-btn bank-bni" data-bank-choice="BNI">
+                <span class="bank-choice-badge">BNI</span>
+                <span class="bank-choice-info">
+                  <strong>BNI</strong>
+                  <small>Bank Negara Indonesia</small>
+                </span>
+                <span class="bank-choice-arrow">➔</span>
+              </button>
+
+              <button type="button" class="bank-choice-btn bank-bsi" data-bank-choice="BSI">
+                <span class="bank-choice-badge">BSI</span>
+                <span class="bank-choice-info">
+                  <strong>BSI</strong>
+                  <small>Bank Syariah Indonesia</small>
+                </span>
+                <span class="bank-choice-arrow">➔</span>
+              </button>
+            </div>
+
+            <div class="action-row-center" style="margin-top:6px;">
+              <button type="button" class="atm-btn atm-btn-gold" id="bank-select-register-btn">
+                💳 DAFTAR / BUAT KARTU BARU
+              </button>
+              <button type="button" class="atm-btn atm-btn-secondary hidden" id="bank-select-cancel-btn" data-nav="menu">
+                ◀ KEMBALI KE MENU UTAMA
+              </button>
+            </div>
+          </section>
+
+          <!-- 1. WELCOME / LOGIN VIEW -->
+          <section class="view" id="view-welcome">
+            <div class="welcome-grid">
+              <div class="welcome-left">
+                <div class="atm-card-visual realistic-card" id="welcome-card-visual">
+                  <div class="card-foil-strip"></div>
+                  <div class="card-top-row">
+                    <div>
+                      <span class="card-bank-tag" id="card-bank-tag">KARTU DEBIT ATM</span>
+                      <span class="card-digit-badge" id="card-digit-badge">10 DIGIT</span>
+                    </div>
+                    <span class="card-type-watermark">DEBIT</span>
+                  </div>
+                  <div class="card-chip-row">
+                    <span class="card-chip" aria-hidden="true"><span></span></span>
+                    <svg class="card-nfc-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                      <path d="M8.5 14.5a3.5 3.5 0 0 1 0-5" />
+                      <path d="M12 17a7 7 0 0 1 0-10" />
+                      <path d="M15.5 19.5a10.5 10.5 0 0 1 0-15" />
+                    </svg>
+                    <span class="card-hologram">GPN</span>
+                  </div>
+                  <div class="card-number-preview" id="card-preview-digits">•••• •••• ••</div>
+                  <div class="card-meta-mid">
+                    <div>
+                      <small>VALID THRU</small>
+                      <span>12/29</span>
+                    </div>
+                    <div>
+                      <small>SALDO AWAL</small>
+                      <span>Rp 1.000.000</span>
+                    </div>
+                  </div>
+                  <div class="card-bottom-row">
+                    <div>
+                      <small>PEMILIK KARTU</small>
+                      <div id="card-holder-preview">NASABAH PRIORITAS</div>
+                    </div>
+                    <div class="card-network-box">
+                      <span class="card-network-badge" id="card-network-badge">GPN</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="welcome-guide-box">
+                  <h3 id="welcome-bank-heading">Selamat Datang di ATM Mini</h3>
+                  <p id="welcome-bank-desc">Masukkan <strong>nomor kartu</strong> dan <strong>6 digit PIN</strong> Anda untuk memulai transaksi.</p>
+                  <div class="demo-credentials">
+                    <span>PIN Default: <strong>123456</strong></span>
+                    <button type="button" id="fill-demo-btn" class="btn-outline-sm">
+                      Isi Kartu Demo
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="welcome-right">
+                <form id="login-form" class="atm-form" autocomplete="off">
+                  <div class="form-group">
+                    <label for="login-card-input" id="login-card-label">Nomor Kartu (10 Digit)</label>
+                    <input
+                      type="text"
+                      id="login-card-input"
+                      inputmode="numeric"
+                      maxlength="19"
+                      placeholder="Contoh: 5289 1029 38"
+                      required
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="login-pin-input">PIN ATM (6 Digit)</label>
+                    <input
+                      type="password"
+                      id="login-pin-input"
+                      inputmode="numeric"
+                      maxlength="6"
+                      placeholder="••••••"
+                      required
+                    />
+                    <div class="pin-dots" id="login-pin-dots" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                  </div>
+
+                  <!-- Tactile On-Screen Numpad -->
+                  <div class="keypad-grid" id="welcome-keypad" aria-label="Tombol Angka ATM">
+                    <button type="button" class="key-btn" data-key="1">1</button>
+                    <button type="button" class="key-btn" data-key="2">2</button>
+                    <button type="button" class="key-btn" data-key="3">3</button>
+                    <button type="button" class="key-btn" data-key="4">4</button>
+                    <button type="button" class="key-btn" data-key="5">5</button>
+                    <button type="button" class="key-btn" data-key="6">6</button>
+                    <button type="button" class="key-btn" data-key="7">7</button>
+                    <button type="button" class="key-btn" data-key="8">8</button>
+                    <button type="button" class="key-btn" data-key="9">9</button>
+                    <button type="button" class="key-btn key-warn" data-action="backspace">HAPUS</button>
+                    <button type="button" class="key-btn" data-key="0">0</button>
+                    <button type="button" class="key-btn key-danger" data-action="clear">CLEAR</button>
+                  </div>
+
+                  <button type="submit" class="atm-btn atm-btn-gold btn-full" id="login-submit-btn">
+                    MASUKKAN KARTU &amp; LANJUTKAN ➔
+                  </button>
+                  <button type="button" class="atm-btn atm-btn-primary btn-full" id="open-register-btn" style="margin-top:10px;">
+                    💳 DAFTAR / BUAT KARTU BARU
+                  </button>
+
+                  <!-- Attempt Counter & Blocked Card Banner -->
+                  <div class="attempt-banner hidden" id="login-attempt-banner">
+                    <div class="attempt-header">
+                      <span id="login-attempt-text">Percobaan 0 dari 3</span>
+                      <div class="attempt-pips" id="login-attempt-pips" aria-hidden="true">
+                        <span></span><span></span><span></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="blocked-card-box hidden" id="login-blocked-box">
+                    <div class="blocked-msg">
+                      <span>🚫</span>
+                      <div>
+                        <strong>Kartu Anda Terblokir, Silahkan Hubungi Bank</strong>
+                        <small>Anda telah salah memasukkan PIN sebanyak 3 kali berturut-turut.</small>
+                      </div>
+                    </div>
+                    <button type="button" class="atm-btn atm-btn-danger btn-full" id="open-unblock-modal-btn">
+                      🔓 Hubungi Admin / Buka Blokir
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          <!-- 1B. DAFTAR / BUAT KARTU BARU VIEW -->
+          <section class="view" id="view-register">
+            <div class="view-title-bar">
+              <h2>DAFTAR / BUAT KARTU ATM BARU</h2>
+              <p>Buat kartu ATM pribadi Anda dengan saldo awal Rp 1.000.000 untuk transaksi multi-user satu jaringan</p>
+            </div>
+
+            <div class="welcome-grid" id="register-form-grid">
+              <div class="welcome-left">
+                <div class="atm-card-visual realistic-card" id="reg-card-visual">
+                  <div class="card-foil-strip"></div>
+                  <div class="card-top-row">
+                    <div>
+                      <span class="card-bank-tag" id="reg-card-bank-tag">PASPOR BCA MINI</span>
+                      <span class="card-digit-badge" id="reg-card-digit-badge">10 DIGIT</span>
+                    </div>
+                    <span class="card-type-watermark">DEBIT</span>
+                  </div>
+                  <div class="card-chip-row">
+                    <span class="card-chip" aria-hidden="true"><span></span></span>
+                    <svg class="card-nfc-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                      <path d="M8.5 14.5a3.5 3.5 0 0 1 0-5" />
+                      <path d="M12 17a7 7 0 0 1 0-10" />
+                      <path d="M15.5 19.5a10.5 10.5 0 0 1 0-15" />
+                    </svg>
+                    <span class="card-hologram">GPN</span>
+                  </div>
+                  <div class="card-number-preview" id="reg-card-preview-digits">•••• •••• ••</div>
+                  <div class="card-meta-mid">
+                    <div>
+                      <small>VALID THRU</small>
+                      <span>12/29</span>
+                    </div>
+                    <div>
+                      <small>SALDO AWAL</small>
+                      <span>Rp 1.000.000</span>
+                    </div>
+                  </div>
+                  <div class="card-bottom-row">
+                    <div>
+                      <small>PEMILIK KARTU</small>
+                      <div id="reg-holder-preview">NAMA ANDA</div>
+                    </div>
+                    <div class="card-network-box">
+                      <span class="card-network-badge" id="reg-card-network-badge">GPN</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="welcome-guide-box">
+                  <h3>Ketentuan Nomor Kartu Realistis</h3>
+                  <p>
+                    Nomor kartu dibuat otomatis sesuai standar bank: <strong>BRI 15 digit</strong>,
+                    <strong>BCA 10 digit</strong>, <strong>Mandiri 13 digit</strong>,
+                    <strong>BNI 10 digit</strong>, dan <strong>BSI 10 digit</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div class="welcome-right">
+                <form id="register-form" class="atm-form" autocomplete="off">
+                  <div class="form-group">
+                    <label for="reg-bank-select">Pilih Bank Penerbit Kartu</label>
+                    <select id="reg-bank-select" class="atm-select">
+                      <option value="BRI">Bank BRI (15 Digit)</option>
+                      <option value="BCA" selected>Bank BCA (10 Digit)</option>
+                      <option value="MANDIRI">Bank Mandiri (13 Digit)</option>
+                      <option value="BNI">Bank BNI (10 Digit)</option>
+                      <option value="BSI">Bank BSI (10 Digit)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-name-input">Nama Lengkap Pemilik Kartu</label>
+                    <input
+                      type="text"
+                      id="reg-name-input"
+                      maxlength="40"
+                      placeholder="Contoh: BUDI SANTOSO"
+                      required
+                    />
+                  </div>
+                  <div class="form-group">
+                    <div class="label-with-action">
+                      <label for="reg-card-input" id="reg-card-label">Nomor Kartu BCA (10 Digit)</label>
+                      <button type="button" id="reg-random-card-btn" class="btn-outline-sm">
+                        🎲 Acak Otomatis
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      id="reg-card-input"
+                      inputmode="numeric"
+                      maxlength="19"
+                      placeholder="Ketik 10 digit atau kosongkan untuk otomatis"
+                    />
+                    <p class="input-hint" id="reg-card-hint">Isi nomor kartu sendiri sesuai digit bank, atau kosongkan untuk otomatis.</p>
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-pin-input">Buat PIN Baru (6 Digit Angka)</label>
+                    <input
+                      type="password"
+                      id="reg-pin-input"
+                      inputmode="numeric"
+                      maxlength="6"
+                      placeholder="••••••"
+                      required
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-confirm-pin-input">Konfirmasi PIN (6 Digit Angka)</label>
+                    <input
+                      type="password"
+                      id="reg-confirm-pin-input"
+                      inputmode="numeric"
+                      maxlength="6"
+                      placeholder="••••••"
+                      required
+                    />
+                  </div>
+
+                  <div class="action-row-between">
+                    <button type="button" class="atm-btn atm-btn-secondary" id="reg-back-to-login-btn">
+                      ◀ KEMBALI KE LOGIN
+                    </button>
+                    <button type="submit" class="atm-btn atm-btn-gold" id="reg-submit-btn">
+                      ✨ BUAT KARTU BARU ➔
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- Registration Success Result -->
+            <div class="reg-success-panel hidden" id="reg-success-panel">
+              <div class="receipt-success-badge" style="margin-bottom:16px;">
+                <span>🎉</span>
+                <div>
+                  <strong>Kartu ATM Baru Berhasil Dibuat!</strong>
+                  <small>Catat nomor kartu dan PIN Anda untuk login dan menerima transfer dari teman satu jaringan.</small>
+                </div>
+              </div>
+
+              <div class="reg-result-grid">
+                <div class="atm-card-visual realistic-card" id="reg-done-card-visual">
+                  <div class="card-foil-strip"></div>
+                  <div class="card-top-row">
+                    <div>
+                      <span class="card-bank-tag" id="reg-done-bank-tag">KARTU DEBIT</span>
+                      <span class="card-digit-badge" id="reg-done-digit-badge">10 DIGIT</span>
+                    </div>
+                    <span class="card-type-watermark">DEBIT</span>
+                  </div>
+                  <div class="card-chip-row">
+                    <span class="card-chip" aria-hidden="true"><span></span></span>
+                    <svg class="card-nfc-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                      <path d="M8.5 14.5a3.5 3.5 0 0 1 0-5" />
+                      <path d="M12 17a7 7 0 0 1 0-10" />
+                      <path d="M15.5 19.5a10.5 10.5 0 0 1 0-15" />
+                    </svg>
+                    <span class="card-hologram">GPN</span>
+                  </div>
+                  <div class="card-number-preview" id="reg-done-card-number">0000 0000 00</div>
+                  <div class="card-meta-mid">
+                    <div>
+                      <small>VALID THRU</small>
+                      <span>12/29</span>
+                    </div>
+                    <div>
+                      <small>SALDO AWAL</small>
+                      <span id="reg-done-balance">Rp 1.000.000</span>
+                    </div>
+                  </div>
+                  <div class="card-bottom-row">
+                    <div>
+                      <small>PEMILIK KARTU</small>
+                      <div id="reg-done-holder">NASABAH</div>
+                    </div>
+                    <div class="card-network-box">
+                      <span class="card-network-badge" id="reg-done-network-badge">GPN</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="panel-card">
+                  <h3>Detail Kartu ATM Anda</h3>
+                  <div class="tf-confirm-rows" style="margin-bottom:14px;">
+                    <div class="tf-confirm-row"><span>Nama Nasabah</span><strong id="reg-info-name">-</strong></div>
+                    <div class="tf-confirm-row"><span>Bank</span><strong id="reg-info-bank">-</strong></div>
+                    <div class="tf-confirm-row"><span>Nomor Kartu</span><strong id="reg-info-number">-</strong></div>
+                    <div class="tf-confirm-row"><span>Saldo Awal</span><strong id="reg-info-balance">Rp 1.000.000</strong></div>
+                  </div>
+                  <div class="action-row-between">
+                    <button type="button" class="atm-btn atm-btn-secondary btn-sm" id="reg-copy-card-btn">
+                      📋 SALIN NOMOR KARTU
+                    </button>
+                    <button type="button" class="atm-btn atm-btn-gold" id="reg-go-login-btn">
+                      MASUK DENGAN KARTU INI ➔
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. MAIN MENU VIEW -->
+          <section class="view" id="view-menu">
+            <div class="view-title-bar">
+              <h2>MENU UTAMA TRANSAKSI</h2>
+              <p>Pilih layanan transaksi dengan menekan tombol di bawah ini</p>
+            </div>
+
+            <!-- Incoming Transfer Notification Banner -->
+            <div class="incoming-notif-box hidden" id="incoming-notif-box" role="status">
+              <div class="incoming-notif-header">
+                <strong>🔔 Notifikasi Transfer Masuk</strong>
+                <button type="button" class="btn-outline-sm" id="mark-notifs-read-btn">Tandai Sudah Dibaca</button>
+              </div>
+              <div class="incoming-notif-list" id="incoming-notif-list"></div>
+            </div>
+
+            <div class="main-menu-grid">
+              <div class="menu-col">
+                <button type="button" class="atm-menu-btn" data-nav="balance">
+                  <span class="menu-arrow">◀</span>
+                  <span class="menu-icon">💰</span>
+                  <span class="menu-text">
+                    <strong>CEK SALDO</strong>
+                    <small>Informasi saldo rekening terkini</small>
+                  </span>
+                </button>
+
+                <button type="button" class="atm-menu-btn" data-nav="withdraw">
+                  <span class="menu-arrow">◀</span>
+                  <span class="menu-icon">💵</span>
+                  <span class="menu-text">
+                    <strong>TARIK TUNAI</strong>
+                    <small>Penarikan cepat atau nominal bebas</small>
+                  </span>
+                </button>
+
+                <button type="button" class="atm-menu-btn" data-nav="deposit">
+                  <span class="menu-arrow">◀</span>
+                  <span class="menu-icon">📥</span>
+                  <span class="menu-text">
+                    <strong>SETOR TUNAI</strong>
+                    <small>Tambah saldo rekening langsung</small>
+                  </span>
+                </button>
+
+                <button type="button" class="atm-menu-btn" data-nav="transfer">
+                  <span class="menu-arrow">◀</span>
+                  <span class="menu-icon">💸</span>
+                  <span class="menu-text">
+                    <strong>TRANSFER</strong>
+                    <small>Kirim dana ke rekening tujuan</small>
+                  </span>
+                </button>
+              </div>
+
+              <div class="menu-col">
+                <button type="button" class="atm-menu-btn menu-right" data-nav="mutations">
+                  <span class="menu-text">
+                    <strong>MUTASI REKENING</strong>
+                    <small>Riwayat transaksi tersimpan lengkap</small>
+                  </span>
+                  <span class="menu-icon">📜</span>
+                  <span class="menu-arrow">▶</span>
+                </button>
+
+                <button type="button" class="atm-menu-btn menu-right" data-nav="pin">
+                  <span class="menu-text">
+                    <strong>GANTI PIN</strong>
+                    <small>Ubah 6 digit PIN keamanan kartu</small>
+                  </span>
+                  <span class="menu-icon">🔐</span>
+                  <span class="menu-arrow">▶</span>
+                </button>
+
+                <button type="button" class="atm-menu-btn menu-right menu-exit" id="menu-logout-btn">
+                  <span class="menu-text">
+                    <strong>KELUAR</strong>
+                    <small>Akhiri transaksi &amp; keluarkan kartu</small>
+                  </span>
+                  <span class="menu-icon">⏏️</span>
+                  <span class="menu-arrow">▶</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Dashboard Card Info & Recent Transactions -->
+            <div class="dashboard-history-panel" id="dashboard-history-panel">
+              <div class="dashboard-history-header">
+                <div>
+                  <strong>📜 Riwayat Transaksi Terbaru</strong>
+                  <small id="dash-card-number-label">Kartu: -</small>
+                </div>
+                <button type="button" class="btn-outline-sm" data-nav="mutations">
+                  Lihat Semua Mutasi ➔
+                </button>
+              </div>
+              <div class="dashboard-recent-list" id="dashboard-recent-list">
+                <div class="dash-empty-tx">Belum ada transaksi.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. CEK SALDO VIEW -->
+          <section class="view" id="view-balance">
+            <div class="view-title-bar">
+              <h2>INFORMASI SALDO REKENING</h2>
+              <p>Data saldo rekening Anda diperbarui secara real-time</p>
+            </div>
+
+            <div class="balance-showcase-card">
+              <div class="balance-meta-row">
+                <span>NOMOR KARTU: <strong id="bal-masked-card">****</strong></span>
+                <span>WAKTU CEK: <strong id="bal-checked-at">-</strong></span>
+              </div>
+              <div class="balance-amount-hero" id="bal-amount-hero">Rp 0</div>
+              <div class="balance-status-pill">STATUS REKENING: AKTIF • BIAYA ADMIN Rp 0</div>
+            </div>
+
+            <div class="action-row-center">
+              <button type="button" class="atm-btn atm-btn-gold" id="bal-print-receipt-btn">
+                🧾 LIHAT &amp; CETAK STRUK SALDO
+              </button>
+              <button type="button" class="atm-btn atm-btn-secondary" data-nav="menu">
+                ◀ KEMBALI KE MENU UTAMA
+              </button>
+            </div>
+          </section>
+
+          <!-- 4. TARIK TUNAI VIEW -->
+          <section class="view" id="view-withdraw">
+            <div class="view-title-bar">
+              <h2>PENARIKAN TUNAI</h2>
+              <p>Pilih nominal cepat atau masukkan nominal bebas yang diinginkan</p>
+            </div>
+
+            <div class="preset-grid">
+              <button type="button" class="atm-btn atm-preset-btn" data-withdraw="50000">Rp 50.000</button>
+              <button type="button" class="atm-btn atm-preset-btn" data-withdraw="100000">Rp 100.000</button>
+              <button type="button" class="atm-btn atm-preset-btn" data-withdraw="200000">Rp 200.000</button>
+              <button type="button" class="atm-btn atm-preset-btn" data-withdraw="500000">Rp 500.000</button>
+              <button type="button" class="atm-btn atm-preset-btn" data-withdraw="1000000">Rp 1.000.000</button>
+            </div>
+
+            <form id="withdraw-custom-form" class="panel-card">
+              <h3>Nominal Bebas</h3>
+              <div class="inline-input-group">
+                <span class="currency-prefix">Rp</span>
+                <input
+                  type="number"
+                  id="withdraw-custom-input"
+                  min="1"
+                  step="1000"
+                  placeholder="Masukkan nominal penarikan (cth: 150000)"
+                />
+                <button type="submit" class="atm-btn atm-btn-gold">
+                  TARIK TUNAI ➔
+                </button>
+              </div>
+              <p class="input-hint" id="withdraw-preview-hint">Saldo tersedia: Rp 0</p>
+            </form>
+
+            <div class="action-row-left">
+              <button type="button" class="atm-btn atm-btn-secondary" data-nav="menu">
+                ◀ KEMBALI KE MENU UTAMA
+              </button>
+            </div>
+          </section>
+
+          <!-- 5. SETOR TUNAI VIEW -->
+          <section class="view" id="view-deposit">
+            <div class="view-title-bar">
+              <h2>SETOR TUNAI</h2>
+              <p>Masukkan jumlah uang tunai yang akan disetorkan ke rekening</p>
+            </div>
+
+            <form id="deposit-form" class="panel-card">
+              <div class="form-group">
+                <label for="deposit-amount-input">Jumlah Setor Tunai (Rp)</label>
+                <div class="inline-input-group">
+                  <span class="currency-prefix">Rp</span>
+                  <input
+                    type="number"
+                    id="deposit-amount-input"
+                    min="1"
+                    step="1000"
+                    placeholder="Masukkan nominal setor (cth: 250000)"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="chip-row">
+                <button type="button" class="chip-btn" data-add-deposit="50000">+ Rp 50.000</button>
+                <button type="button" class="chip-btn" data-add-deposit="100000">+ Rp 100.000</button>
+                <button type="button" class="chip-btn" data-add-deposit="500000">+ Rp 500.000</button>
+                <button type="button" class="chip-btn" data-add-deposit="1000000">+ Rp 1.000.000</button>
+                <button type="button" class="chip-btn chip-reset" id="deposit-reset-btn">Reset</button>
+              </div>
+
+              <div class="action-row-between">
+                <button type="button" class="atm-btn atm-btn-secondary" data-nav="menu">
+                  ◀ KEMBALI KE MENU UTAMA
+                </button>
+                <button type="submit" class="atm-btn atm-btn-gold">
+                  PROSES SETOR TUNAI ➔
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 6. TRANSFER VIEW (Advanced Multi-Type) -->
+          <section class="view" id="view-transfer">
+            <div class="view-title-bar">
+              <h2>TRANSFER DANA</h2>
+              <p>Kirim dana ke rekening bank, e-wallet, atau luar negeri</p>
+            </div>
+
+            <!-- Step Indicator -->
+            <div class="tf-step-indicator" id="tf-step-indicator">
+              <div class="tf-step active" data-step="1"><span class="tf-step-num">1</span><span class="tf-step-label">Jenis</span></div>
+              <div class="tf-step-line"></div>
+              <div class="tf-step" data-step="2"><span class="tf-step-num">2</span><span class="tf-step-label">Detail</span></div>
+              <div class="tf-step-line"></div>
+              <div class="tf-step" data-step="3"><span class="tf-step-num">3</span><span class="tf-step-label">Konfirmasi</span></div>
+            </div>
+
+            <!-- STEP 1: Choose Transfer Type -->
+            <div class="tf-step-content active" id="tf-step-1">
+              <div class="tf-type-grid">
+                <button type="button" class="tf-type-btn" data-tf-type="sesama">
+                  <span class="tf-type-icon">🏦</span>
+                  <div class="tf-type-info">
+                    <strong>Sesama Bank</strong>
+                    <small>Transfer ke rekening bank yang sama</small>
+                    <span class="tf-fee-badge">Gratis</span>
+                  </div>
+                </button>
+                <button type="button" class="tf-type-btn" data-tf-type="bank_lain">
+                  <span class="tf-type-icon">🏛️</span>
+                  <div class="tf-type-info">
+                    <strong>Bank Lain</strong>
+                    <small>BCA, BRI, Mandiri, BNI, dll</small>
+                    <span class="tf-fee-badge fee-paid">Admin Rp 6.500</span>
+                  </div>
+                </button>
+                <button type="button" class="tf-type-btn" data-tf-type="ewallet">
+                  <span class="tf-type-icon">📱</span>
+                  <div class="tf-type-info">
+                    <strong>E-Wallet</strong>
+                    <small>DANA, GoPay, OVO, ShopeePay</small>
+                    <span class="tf-fee-badge fee-paid">Admin Rp 1.000</span>
+                  </div>
+                </button>
+                <button type="button" class="tf-type-btn" data-tf-type="luar_negeri">
+                  <span class="tf-type-icon">🌍</span>
+                  <div class="tf-type-info">
+                    <strong>Luar Negeri</strong>
+                    <small>Transfer internasional (SWIFT)</small>
+                    <span class="tf-fee-badge fee-paid">Admin Rp 50.000</span>
+                  </div>
+                </button>
+              </div>
+              <div class="action-row-left">
+                <button type="button" class="atm-btn atm-btn-secondary" data-nav="menu">
+                  ◀ KEMBALI KE MENU UTAMA
+                </button>
+              </div>
+            </div>
+
+            <!-- STEP 2: Input Form (dynamic per type) -->
+            <div class="tf-step-content" id="tf-step-2">
+              <form id="transfer-form" class="panel-card" autocomplete="off">
+                <h3 id="tf-form-title">Detail Transfer</h3>
+
+                <!-- Bank Lain dropdown -->
+                <div class="form-group hidden" id="tf-bank-group">
+                  <label for="tf-bank-select">Bank Tujuan</label>
+                  <select id="tf-bank-select" class="atm-select">
+                    <option value="">-- Pilih Bank --</option>
+                  </select>
+                </div>
+
+                <!-- E-Wallet dropdown -->
+                <div class="form-group hidden" id="tf-ewallet-group">
+                  <label for="tf-ewallet-select">E-Wallet Tujuan</label>
+                  <select id="tf-ewallet-select" class="atm-select">
+                    <option value="">-- Pilih E-Wallet --</option>
+                  </select>
+                </div>
+
+                <!-- International fields -->
+                <div class="form-group hidden" id="tf-country-group">
+                  <label for="tf-country-select">Negara Tujuan</label>
+                  <select id="tf-country-select" class="atm-select">
+                    <option value="">-- Pilih Negara --</option>
+                  </select>
+                </div>
+                <div class="form-group hidden" id="tf-currency-group">
+                  <label>Mata Uang &amp; Kurs</label>
+                  <div class="tf-currency-info" id="tf-currency-info">
+                    <span id="tf-currency-label">-</span>
+                    <span id="tf-rate-label">Kurs: -</span>
+                  </div>
+                </div>
+                <div class="form-group hidden" id="tf-swift-group">
+                  <label for="tf-swift-input">Kode SWIFT</label>
+                  <input type="text" id="tf-swift-input" maxlength="11" placeholder="Contoh: BOFAUS3N" />
+                </div>
+
+                <!-- Target Account / Phone -->
+                <div class="form-group">
+                  <div class="label-with-action">
+                    <label for="transfer-target-input" id="tf-target-label">Nomor Rekening Tujuan</label>
+                    <button type="button" id="fill-sample-target-btn" class="btn-outline-sm">
+                      Isi Contoh
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    id="transfer-target-input"
+                    inputmode="numeric"
+                    maxlength="20"
+                    placeholder="Contoh: 8820192837"
+                    required
+                  />
+                </div>
+
+                <!-- Amount -->
+                <div class="form-group">
+                  <label for="transfer-amount-input">Jumlah Transfer (Rp) — Min. Rp 10.000</label>
+                  <div class="inline-input-group">
+                    <span class="currency-prefix">Rp</span>
+                    <input
+                      type="number"
+                      id="transfer-amount-input"
+                      min="10000"
+                      step="1000"
+                      placeholder="Minimal Rp 10.000"
+                      required
+                    />
+                  </div>
+                  <p class="input-hint" id="tf-converted-hint"></p>
+                </div>
+
+                <div class="action-row-between">
+                  <button type="button" class="atm-btn atm-btn-secondary" id="tf-back-to-step1">
+                    ◀ PILIH JENIS LAIN
+                  </button>
+                  <button type="submit" class="atm-btn atm-btn-gold">
+                    LANJUT KE KONFIRMASI ➔
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- STEP 3: Confirmation -->
+            <div class="tf-step-content" id="tf-step-3">
+              <div class="tf-confirm-card">
+                <h3>KONFIRMASI TRANSFER</h3>
+                <p class="tf-confirm-subtitle">Periksa detail transfer Anda sebelum melanjutkan</p>
+                <div class="tf-confirm-rows">
+                  <div class="tf-confirm-row"><span>Jenis Transfer</span><strong id="tfc-type">-</strong></div>
+                  <div class="tf-confirm-row"><span>Nama Penerima</span><strong id="tfc-name">-</strong></div>
+                  <div class="tf-confirm-row"><span>Nomor Tujuan</span><strong id="tfc-target">-</strong></div>
+                  <div class="tf-confirm-row hidden" id="tfc-bank-row"><span>Bank Tujuan</span><strong id="tfc-bank">-</strong></div>
+                  <div class="tf-confirm-row hidden" id="tfc-ewallet-row"><span>E-Wallet</span><strong id="tfc-ewallet">-</strong></div>
+                  <div class="tf-confirm-row hidden" id="tfc-country-row"><span>Negara / SWIFT</span><strong id="tfc-country">-</strong></div>
+                  <div class="tf-confirm-row hidden" id="tfc-forex-row"><span>Konversi</span><strong id="tfc-forex">-</strong></div>
+                  <div class="receipt-divider">--------------------------------</div>
+                  <div class="tf-confirm-row"><span>Nominal Transfer</span><strong id="tfc-amount">Rp 0</strong></div>
+                  <div class="tf-confirm-row"><span>Biaya Admin</span><strong id="tfc-admin">Rp 0</strong></div>
+                  <div class="receipt-divider">--------------------------------</div>
+                  <div class="tf-confirm-row tf-confirm-total"><span>TOTAL DIPOTONG</span><strong id="tfc-total">Rp 0</strong></div>
+                </div>
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                  <label for="tf-pin-input">Konfirmasi PIN ATM (6 Digit)</label>
+                  <input
+                    type="password"
+                    id="tf-pin-input"
+                    inputmode="numeric"
+                    maxlength="6"
+                    placeholder="Masukkan 6 digit PIN Anda"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="action-row-between" style="margin-top:18px;">
+                  <button type="button" class="atm-btn atm-btn-secondary" id="tf-back-to-step2">
+                    ◀ UBAH DATA
+                  </button>
+                  <button type="button" class="atm-btn atm-btn-gold" id="tf-confirm-btn">
+                    ✓ KONFIRMASI TRANSFER ➔
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 7. MUTASI REKENING VIEW -->
+          <section class="view" id="view-mutations">
+            <div class="view-title-bar">
+              <h2>MUTASI REKENING</h2>
+              <p>Riwayat transaksi tersimpan otomatis dan dapat dipantau kapan saja</p>
+            </div>
+
+            <div class="mutations-toolbar">
+              <span class="mutation-count" id="mutation-count-badge">0 Transaksi</span>
+              <div class="toolbar-actions">
+                <button type="button" class="atm-btn atm-btn-secondary btn-sm" data-nav="menu">
+                  ◀ MENU UTAMA
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrapper">
+              <table class="mutations-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Jenis Transaksi</th>
+                    <th class="text-right">Jumlah</th>
+                    <th class="text-right">Saldo Akhir</th>
+                  </tr>
+                </thead>
+                <tbody id="mutations-tbody">
+                  <tr>
+                    <td colspan="4" class="empty-state">Belum ada riwayat transaksi.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 8. GANTI PIN VIEW -->
+          <section class="view" id="view-pin">
+            <div class="view-title-bar">
+              <h2>GANTI PIN ATM</h2>
+              <p>Jaga kerahasiaan PIN Anda dan gunakan kombinasi 6 digit yang aman</p>
+            </div>
+
+            <form id="change-pin-form" class="panel-card pin-form-card" autocomplete="off">
+              <div class="form-group">
+                <label for="old-pin-input">PIN Lama (6 Digit)</label>
+                <input type="password" id="old-pin-input" inputmode="numeric" maxlength="6" placeholder="••••••" required />
+              </div>
+              <div class="form-group">
+                <label for="new-pin-input">PIN Baru (6 Digit)</label>
+                <input type="password" id="new-pin-input" inputmode="numeric" maxlength="6" placeholder="••••••" required />
+              </div>
+              <div class="form-group">
+                <label for="confirm-pin-input">Konfirmasi PIN Baru (6 Digit)</label>
+                <input type="password" id="confirm-pin-input" inputmode="numeric" maxlength="6" placeholder="••••••" required />
+              </div>
+
+              <div class="action-row-between">
+                <button type="button" class="atm-btn atm-btn-secondary" data-nav="menu">
+                  ◀ KEMBALI KE MENU UTAMA
+                </button>
+                <button type="submit" class="atm-btn atm-btn-gold">
+                  SIMPAN PIN BARU ➔
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 9. STRUK DIGITAL VIEW -->
+          <section class="view" id="view-receipt">
+            <div class="receipt-layout">
+              <div class="thermal-receipt" id="printable-receipt">
+                <div class="receipt-header">
+                  <div class="receipt-bank" id="rcpt-bank-legal">PT BANK MINI DIGITAL</div>
+                  <div class="receipt-sub" id="rcpt-location">ATM MINI DIGITAL</div>
+                  <div class="receipt-divider">================================</div>
+                </div>
+
+                <div class="receipt-rows">
+                  <div class="r-row"><span>TANGGAL/JAM</span><strong id="rcpt-date">-</strong></div>
+                  <div class="r-row"><span>NO. TERMINAL</span><strong id="rcpt-terminal">-</strong></div>
+                  <div class="r-row"><span>NO. REFERENSI</span><strong id="rcpt-ref">-</strong></div>
+                  <div class="r-row"><span>NO. KARTU</span><strong id="rcpt-card">-</strong></div>
+                  <div class="receipt-divider">--------------------------------</div>
+                  <div class="r-row"><span>JENIS TRANSAKSI</span><strong id="rcpt-type">-</strong></div>
+                  <div class="r-row hidden" id="rcpt-target-row">
+                    <span>REK. TUJUAN</span><strong id="rcpt-target">-</strong>
+                  </div>
+                  <div class="r-row hidden" id="rcpt-note-row">
+                    <span>KETERANGAN</span><strong id="rcpt-note">-</strong>
+                  </div>
+                  <div class="r-row" id="rcpt-amount-row">
+                    <span>NOMINAL</span><strong id="rcpt-amount">Rp 0</strong>
+                  </div>
+                  <div class="r-row" id="rcpt-admin-row"><span>BIAYA ADMIN</span><strong id="rcpt-admin-fee">Rp 0</strong></div>
+                  <div class="r-row hidden" id="rcpt-target-name-row"><span>NAMA PENERIMA</span><strong id="rcpt-target-name">-</strong></div>
+                  <div class="r-row hidden" id="rcpt-forex-row"><span>KONVERSI</span><strong id="rcpt-forex">-</strong></div>
+                  <div class="receipt-divider">--------------------------------</div>
+                  <div class="r-row r-highlight">
+                    <span>SALDO AKHIR</span><strong id="rcpt-balance">Rp 0</strong>
+                  </div>
+                  <div class="r-row"><span>STATUS</span><strong>BERHASIL</strong></div>
+                </div>
+
+                <div class="receipt-footer">
+                  <div class="receipt-divider">================================</div>
+                  <p>SIMPAN STRUK INI SEBAGAI BUKTI TRANSAKSI YANG SAH</p>
+                  <p id="rcpt-footer-bank">TERIMA KASIH TELAH MENGGUNAKAN LAYANAN ATM MINI</p>
+                </div>
+              </div>
+
+              <div class="receipt-actions">
+                <div class="receipt-success-badge">
+                  <span>✅</span>
+                  <div>
+                    <strong>Transaksi Berhasil</strong>
+                    <small>Saldo Anda telah diperbarui secara real-time.</small>
+                  </div>
+                </div>
+
+                <button type="button" class="atm-btn atm-btn-gold btn-full" id="print-receipt-btn">
+                  🖨️ CETAK STRUK
+                </button>
+                <button type="button" class="atm-btn atm-btn-primary btn-full" data-nav="menu">
+                  ☰ KEMBALI KE MENU UTAMA
+                </button>
+                <button type="button" class="atm-btn atm-btn-danger btn-full" id="receipt-logout-btn">
+                  ⏏️ SELESAI &amp; KELUARKAN KARTU
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 10. GOODBYE / CARD EJECT VIEW -->
+          <section class="view" id="view-goodbye">
+            <div class="goodbye-card">
+              <div class="eject-anim">💳</div>
+              <h2 id="goodbye-title">TERIMA KASIH</h2>
+              <p id="goodbye-message">Transaksi Anda telah selesai. Silakan ambil kartu ATM Anda dari slot mesin.</p>
+              <button type="button" class="atm-btn atm-btn-gold" id="back-to-welcome-btn">
+                KEMBALI KE PILIH BANK
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Screen Footer -->
+        <footer class="screen-footer">
+          <span>🔒 Koneksi Aman Terenkripsi</span>
+          <span id="footer-support-text">Layanan Simulasi ATM Multi-Bank 24 Jam</span>
+        </footer>
+
+        <!-- Admin Unblock Modal -->
+        <div class="atm-modal-backdrop hidden" id="unblock-modal" role="dialog" aria-modal="true" aria-labelledby="unblock-modal-title">
+          <div class="atm-modal-card">
+            <div class="atm-modal-header">
+              <h3 id="unblock-modal-title">🔓 BUKA BLOKIR KARTU (ADMIN)</h3>
+              <button type="button" class="alert-close" id="close-unblock-modal-btn" aria-label="Tutup modal">✕</button>
+            </div>
+            <p class="atm-modal-desc">
+              Kartu <strong id="unblock-card-label">****</strong> sedang terblokir. Masukkan <strong>PIN Admin</strong> untuk membuka blokir kartu.
+            </p>
+            <form id="unblock-form" autocomplete="off">
+              <div class="form-group">
+                <label for="admin-pin-input">PIN Admin (6 Digit)</label>
+                <input
+                  type="password"
+                  id="admin-pin-input"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="••••••"
+                  required
+                />
+              </div>
+              <div class="modal-error hidden" id="unblock-modal-error"></div>
+              <div class="action-row-between">
+                <button type="button" class="atm-btn atm-btn-secondary" id="cancel-unblock-btn">
+                  BATAL
+                </button>
+                <button type="submit" class="atm-btn atm-btn-gold">
+                  BUKA BLOKIR KARTU ➔
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
